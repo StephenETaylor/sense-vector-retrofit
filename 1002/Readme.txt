@@ -64,4 +64,32 @@ Then the rank of the least common token is found by solving
 
 }
 
-Returning to estimate the probability that the second-place synonym is  50% or less usage for 
+Returning to estimate the probability that the second-place synonym is  50% or less usage for the indicated synset:
+  it might be useful to know:
+	Are the embeddings uniformly distributed over the space that they occupy?
+	(do they have a gaussian distribution?)
+	    What is the apparent distribution of the coordinates?
+	what is the average, std dev, of distance to nearest neighbor?
+
+	what are stats to furthest neighbor, that is the diameter of occupied
+	space?
+
+	what about nearest/furthest neighbors in the various directions?
+	    probably we could start with the nearest coordinate along the
+	     300 axes,
+	    but maybe we'd be more interested (at least for normalized
+	     embeddings) in the cone (or rather, geodesic circle on the
+	     (d-1) normalized hypersphere, formed by ignoring one dimension.)
+
+	what is the relationship between distance and rank?
+	    for example, for normalized embeddings, all other embeddings have
+	    a Euclidean distance =< 2.
+
+	what about cos similarity and rank?
+
+It is tempting to get involved in answer all these, but first let's
+figure out a need for at least one!
+
+Maybe start by working out a concrete example, with real words.
+
+
