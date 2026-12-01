@@ -29,7 +29,7 @@ def main():
     s = 'table.v02'
     print ('doing ', s)
 
-    model = gm.KeyedVectors.load(embedding, binary = True)
+    model = gm.KeyedVectors.load_word2vec_format(embedding, binary = True)
 
     example(v)
 
