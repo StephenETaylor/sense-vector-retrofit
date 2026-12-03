@@ -6,6 +6,7 @@ import math
 from nltk.corpus import wordnet as wn
 import numpy as np
 import random
+import time
 
 startWord = 'table'
 embedding = '~/spring26/additive/English12/model.bin'
@@ -151,24 +152,82 @@ def main1():
     """
     make a table relating rank to distance
     """
+    global reps, s0, s1, s2
+
     reps = 100
-    max_rank = 1200
 
-    base = 1000    # I think most stop wors are more frequent than this
-    totals = np.zeros(shape=max_rank, dtype=np.double)
-    vector_size = model.vectors.shape[0]
+    # titles of these dicts based on the items in the wikipedia
+    # article Standard_deviation#Rapid_calculation_methods
+    s0 = dict()
+    s1 = dict()
+    s2 = dict()
+    
+    max_rank = 1024
+    for i in range(10):
+        start_time = time.time()
 
-    for i in range(reps):
-        ix = random.randint(base,vector_size) 
-        word = model.index_to_key[ix]
-        neighbors = most_similar_by_word(word,topn=max_rank)
-        for j, (_,cos) in enumerate(max_rank):
-            totals[j] += distFromCosN(cos)
+        base = 1000    # I think most stop wors are more frequent than this
+        totals = np.zeros(shape=max_rank, dtype=np.double)
+        totals2 = np.zeros(shape=max_rank, dtype=np.double)
+        vector_size = model.vectors.shape[0]
 
-    totals = totals/reps
-    i = 1
-    while i<log2(max_rank):
-        print(i, totals[i])
+        for i in range(reps):
+            ix = random.randint(base,vector_size) 
+            word = model.index_to_key[ix]
+            neighbors = model.similar_by_word(word,topn=max_rank)
+            for j, (_,cos) in enumerate(neighbors):
+                dfc = distFromCosN(cos)
+                totals[j] += dfc
+                totals2[j] += dfc * dfc
+
+        
+        #totals = totals/reps
+        #totals2 = totals2/reps
+
+        print(reps, max_rank, time.time()-start_time)
+        print()
+
+        i = 0
+        print(1, stuff(0, totals[i], totals2[i]))
+        i = 2
+        while i <= max_rank:
+            print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
+            i += i
+
+        max_rank += max_rank
+
+def sigma(mean, meansq):
+    sigma2 = meansq - mean**2
+    return math.sqrt(sigma2)
+
+def stuff(i, tot, tot2):
+    """
+    keep track of S0, S1, S2 for each value of i
+    S0 contains total number of times this value of i has been used, if any
+    S1 contains sum of values for this value of i
+    s2 contains sum of squares of values for this value of i
+
+    return string containing:  i, mean, standard deviation
+    """
+    global reps, s0, s1, s2
+
+    if i not in s0:
+        S0 = reps
+        S1 = tot
+        S2 = tot2
+    else:
+        S0 = reps + s0[i]
+        S1 = tot + s1[i]
+        S2 = tot2 + s2[i]
+    s0[i] = S0
+    s1[i] = S1
+    s2[i] = S2
+    mean = S1 / S0
+    meansq = S2 / S0
+    stddev = sigma(mean, meansq)
+    return f'{mean} +/- {stddev}'
+
+    #print(i, stufftotals, '+/-', sigma(stufftotals, stufftotals2))
 
 
 
