@@ -284,7 +284,8 @@ def main2():
 
         NN = max_rank
         x = [2**i for i in range(19)]
-        y = [log(totals[x[i]],2) for i in x]
+        y = [math.log(totals[i],2) for i in x]
+        fig = plt.figure()
         ax = fig.add.subplot(111)
         ax.plot(x,y)
         plt.savefig('foo.png')
