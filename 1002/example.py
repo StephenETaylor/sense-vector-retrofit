@@ -229,7 +229,78 @@ def stuff(i, tot, tot2):
 
     #print(i, stufftotals, '+/-', sigma(stufftotals, stufftotals2))
 
+def main2():
+    """
+    make a graph relating rank to angle.
+
+    That is, plot (log of the) the angle (log(acos(V.dot(W)))
+    between vector V and W, 
+    versus (log rank-percentile) where rank-percentile is
+    the fraction of the total vocabulary = rank/N,  
+    and rank is one plus the number of vectors in the embedding closer   
+    to V than W.
+
+    In order to smooth the graph, we plot the average for multiple random 
+    values of V.
+    """
+    global reps, s0, s1, s2
+
+    reps = 1    #100
+
+    # titles of these dicts based on the items in the wikipedia
+    # article Standard_deviation#Rapid_calculation_methods
+    s0 = dict()
+    s1 = dict()
+    s2 = dict()
+    
+    max_rank = math.floor(2**18 + 1)
+
+    for i in range(1):      #(10):
+        start_time = time.time()
+
+        base = 1000    # I think most stop wors are more frequent than this
+        totals = np.zeros(shape=max_rank, dtype=np.double)
+        totals2 = np.zeros(shape=max_rank, dtype=np.double)
+        vector_size = model.vectors.shape[0]
+
+        for i in range(reps):
+            ix = random.randint(base,vector_size) 
+            word = model.index_to_key[ix]
+            neighbors = model.similar_by_word(word,topn=max_rank)
+            for j, (_,cos) in enumerate(neighbors):
+                dfc = distFromCosN(cos)
+                totals[j] += dfc
+                totals2[j] += dfc * dfc
+
+        
+        #totals = totals/reps
+        #totals2 = totals2/reps
+
+        print()
+        print(reps, max_rank, time.time()-start_time)
+        print()
+
+        import matplotlib as plt
+
+        NN = max_rank
+        x = [2**i for i in range(19)]
+        y = [log(totals[x[i]],2) for i in x]
+        ax = fig.add.subplot(111)
+        ax.plot(x,y)
+        plt.savefig('foo.png')
+        plt.show()
+
+"""
+        i = 0
+        print(1, stuff(0, totals[i], totals2[i]))
+        i = 2
+        while i <= max_rank:
+            print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
+            i += i
+
+        max_rank += max_rank
+"""
 
 
 
-if __name__ == '__main__': main1()
+if __name__ == '__main__': main2()
