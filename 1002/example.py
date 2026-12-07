@@ -28,7 +28,7 @@ def dist_stats(dist, sim):
 
 
 
-def main():
+def main0():
     """
     main exists only to find example synsets to 
     test (using example() 
@@ -268,7 +268,8 @@ def main2():
             word = model.index_to_key[ix]
             neighbors = model.similar_by_word(word,topn=max_rank)
             for j, (_,cos) in enumerate(neighbors):
-                dfc = distFromCosN(cos)
+                #dfc = distFromCosN(cos)
+                dfc = math.acos(cos)  #instead of the chord length, the angle.
                 totals[j] += dfc
                 totals2[j] += dfc * dfc
 
@@ -280,13 +281,12 @@ def main2():
         print(reps, max_rank, time.time()-start_time)
         print()
 
-        import matplotlib as plt
+        import matplotlib.pyplot as plt
 
         NN = max_rank
-        x = [2**i for i in range(19)]
-        y = [math.log(totals[i],2) for i in x]
-        fig = plt.figure()
-        ax = fig.add.subplot(111)
+        x = [i for i in range(19)]
+        y = [math.log(totals[2**i],2) for i in x]
+        fig,ax = plt.subplots()
         ax.plot(x,y)
         plt.savefig('foo.png')
         plt.show()
@@ -302,6 +302,30 @@ def main2():
         max_rank += max_rank
 """
 
+def main3:
+    """
+    how similar are the distributions of the 300 different  coordinates
+    for my embedding?
+
+    compute means and sigma**2 for each of them.
+
+    """
+    if model.vector_size != model.vectors.shape[1]:
+        print ('my plans do not match my universe')
+
+    means = np.zeros(shape=model.vector_size)
+    sigmas = np.zeros(shape=model.vector_size)
+
+    means = model.vectors.mean(axis=0)
+    temp = model.vectors * model.vectors
+    sigmas = temp.mean(axis=0)
+    means2 = means * means
+    sigmas += (-1) * means2
+    
+    print(means.max(), means.mean(), means.min())
+    print(sigmas.max(), sigmas.mean(), sigmas.min())
+
+    
 
 
-if __name__ == '__main__': main2()
+if __name__ == '__main__': main3()
