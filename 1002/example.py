@@ -2,6 +2,7 @@
 This is a piece of example code, which is more-or-less hardwired.
 """
 import gensim.models as gm
+import itertools as it
 import math
 from nltk.corpus import wordnet as wn
 import numpy as np
@@ -302,7 +303,7 @@ def main2():
         max_rank += max_rank
 """
 
-def main3:
+def main3():
     """
     how similar are the distributions of the 300 different  coordinates
     for my embedding?
@@ -321,11 +322,139 @@ def main3:
     sigmas = temp.mean(axis=0)
     means2 = means * means
     sigmas += (-1) * means2
+    sigmas = np.sqrt(sigmas)
+    mins = model.vectors.min(axis=0)
+    maxes = model.vectors.max(axis=0)
     
-    print(means.max(), means.mean(), means.min())
-    print(sigmas.max(), sigmas.mean(), sigmas.min())
+    
+    print(f'Considering the {model.vector_size} coordinates for each '
+    f'vector in {embedding}')
+    print(f'\nvalues       max   (col)    mean        min   (col)')
+    print(f'mins\t {mins.max(): .6f} ({np.argmax(mins)}) {mins.mean(): .6f}, {mins.min(): .6f} ({np.argmin(mins):3d})')
+    print(f'maxes\t {maxes.max(): .6f} ({np.argmax(maxes):3d}) {maxes.mean(): .6f}, {maxes.min(): .6f} ({np.argmin(maxes):3d})')
+    print(f'means\t {means.max(): .6f} ({np.argmax(means):3d}) {means.mean(): .6f}, {means.min(): .6f} ({np.argmin(means):3d})')
+    print(f'sigmas\t {sigmas.max(): .6f} ({np.argmax(sigmas):3d}) {sigmas.mean(): .6f}, {sigmas.min(): .6f} ({np.argmin(sigmas):3d})')
 
     
+def main4():
+    """
+    a first attempt at cutting in.   accepts a word,  then attempts to work out
+    'discounts' and weighted centroid for each synset.
+
+    discount strategy: a synset lemma with only one synset has the greatest weight,
+    since the synset embedding would be the same as the lemma embedding. 
+       (However, the other synsets of the word will have pulled the embedding
+       of the word away from this synset embedding; synsets also have weights,
+       which depend on their usage frequency. On this first pass, I don't 
+       try to determine the synset weightings, just their centroids.)
+    In general, synset lemmas with more synsets should have smaller weighting
+    for the synset embedding.  We expect that each lemma has a frequency with which
+    it embraces this synset: as above, a lemma with only this synset uses
+    it 100% of the time (under the very weak assumption that the Wordnet synset
+    list is relatively complete, and at least includes the more common synsets
+    of each word.)
+
+    Plausibly, the n synsets of a lemma are used with the Zipf's law frequencies:
+    1/sum, 1/(2*sum), 1/(3*sum),..  sum = 1+1/2+1/3... = H_n \approx log(n)+gamma.
+    Of course, we don't know which frequency any multiple synset lemma is using,
+    and a reasonable first guess is 1/n ... or maybe n/(2H_n).  
+
+    For each of the m synsets of the starter word,
+    We attempt to find a set of nearest neighbors for the synset.  Suppose there
+    are n lemmas for the synset:
+    1. If we had an exact synonym for the synset e.g.
+        the lemma with no other synsets discussed above, the nearest neighbors 
+        of the synset are identical with its nearest neighbors.
+    2. There are some clues from wordnet.  Hypernyms, hyponyms, and antonyms 
+        are likely to be close neighbors.  Wordnet has a bunch more relations,
+        some of which the synset is likely to participate in, and those
+        related words might be neighbors.
+    3. If we consider any pair of synset lemmas, the nearest neighbors of
+        the synset are obviously neighbors of both lemmas, although probably
+        not particularly close ones.
+
+    4. The embedding of a lemma is at the frequency-weighted centroid of its
+        synsets, so that centroid is easily available in any word-embedding
+        which includes the lemma.  If we assume that the lemma has k synsets,
+        including the one we care about, the frequency of our special synset
+        likely falls between 1/(kH_k) and 1/H_k, and the average of those
+        possibilities is 1/k.
+
+        4A) The nearest neighbors of a word usually fall within a cosine of 1/2
+        from the word, (that is, the angle between the tenth-ranked neighbor and
+        a word is usually about 60 degrees, or pi/3 radians.)
+
+        4B) So for any lemma with k synsets, its "discount" on average for one  of
+        them is 1/k: which means that to find the nearest neighbors of our special
+        subset we might hope to find those ten neighbors within the nearest 
+        k*10 neighbors of the lemma's word embedding.  Of course we might have 
+        to search as far as 
+        as 10*k*H_k, which is easy if we know what the nearest neighbor list is,
+        but much harder if we don't have any idea.
+
+        4C) Note that in 4B, and throughout this module, we use 'rank' as a 
+        distance measure.   Based on statistics from *main3* we believe that 
+        acos(x.y), the angle between vectors x and y measured in radians,
+        is related directly to rank by an equation similar to
+          acos(x.y) = .8228(rank/e**2)**(0.44)
+        although there aren't enough statistics in the measurement to justify
+        the given precisions.   
+
+        4D) acos is also a usable distance measure; if l_1 has a likely neighbor at
+        acos = \theta, and we want to rank it with respect to l_2, then the 
+        candidate neighbor must be within (acos(l_1 . l_2) + \theta).
+
+        4E) So: if we start with lemmas with the smallest number of synsets, that's
+        good, and if we start with lemmas which are close together, that's good...
+        and it would be nice to have a figure of merit which combined the two...
+
+    """
+
+    # get a word
+    word = input('gimme a word or a newline: ')
+    if word = '\n': 
+        word = start_word  # was 'table' last I looked.
+
+    for syn in wn.synsets(word):
+        llist = syn.lemmas()
+        llist = [lemma for lemma in llist if lemma in model]
+        cllist = [(len(wn.synsets(lemma)),lemma) for lemma in llist]
+        cdlist = []
+        for i,(c,l) in enumerate(cllist):
+            for j,(d,m) in enumerate(it.seg(cllist,i+1)):
+                ij = i+1+j
+                if c <= d:
+                    c1 = c
+                    l1 = l
+                    d1 = d
+                    m1 = m
+                else:
+                    c1 = d
+                    l1 = m
+                    d1 = c
+                    m1 = l
+
+                cos = wn.cos_similarity(l,m)
+                cdlist.append((cos,c1,d1,l1,m1))
+        cdlist.sort()
+        candidate_nearest = dict()
+        
+        trueList = None
+        for (cos,c,d,l,m) in cdlist:
+            if c == 1:
+                truelist = model.most_similar(l,cnt=20)
+
+            sl = set()
+            sm = set()
+            #possibly adjust neighbor count to allow for distance apart.
+            #if cos is zero, we can use cos(pi/3), corresponding to 10 neighbors
+            # cos >0 we can use angle of acos(cos)+pi/3
+            # then we can use ranks of 
 
 
-if __name__ == '__main__': main3()
+
+                  
+
+
+
+if __name__ == '__main__': main4()
