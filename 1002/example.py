@@ -412,9 +412,14 @@ def main4():
 
     # get a word
     word = input('gimme a word or a newline: ')
-    if word = '\n': 
+    if word == '\n': 
         word = start_word  # was 'table' last I looked.
 
+    model.fill_norms()
+    narray = model.vectors / model.norms[:,np.newaxis]   #an array of normalized vectors for
+                                           # use below
+
+    vectors = dict()
     for syn in wn.synsets(word):
         llist = syn.lemmas()
         llist = [lemma for lemma in llist if lemma in model]
@@ -443,18 +448,58 @@ def main4():
         for (cos,c,d,l,m) in cdlist:
             if c == 1:
                 truelist = model.most_similar(l,cnt=20)
+                trueset = {n[0] for n in truelist}
+                truelemma = l
+                vectors[syn.name] = model[l]
+                break
 
             sl = set()
             sm = set()
             #possibly adjust neighbor count to allow for distance apart.
             #if cos is zero, we can use cos(pi/3), corresponding to 10 neighbors
             # cos >0 we can use angle of acos(cos)+pi/3
-            # then we can use ranks of 
+            # then we can use corresponding ranks to indicate how many neighbors
+            # to retrieve.  (as an optimization, we don't need the rank if
+            # we do the nearest neighbor search by hand; we can just stop
+            # when we reach the appropriate cosine)
+            cos_radius = cosadd(cos, 0.5)  #cos between l and m, plus cos(pi/3)
+            larray = model[l] @ narray
+            iarray = argsort(larray)
+            index = 0
+            while larray[iarray[index]] > cos_radius:
+                key = index_to_key[iarray[index]]
+                votes = candidate_nearest.get(key,0)
+                candidate_nearest[key] = votes-1  #use negative votes, so
+                                                  # a regular sort returns 
+                                                  # largest first
+
+        #after the loop
+        if truelist is not None: 
+            print (f'Found vector for synset {syn.name} using {truelemma}')
+            continue  # we've found the vector for this synset 
+
+        # check out the candidate_nearest lists for highest votes
+        # (an optimization here would use a vector_size vote array
+        # instead of a dict...)
+
+        for i,(w,v) in enumerate(sorted(candidate_nearest.items(),key=lambda x:x[1])):
+            print(w,v)
+            if i>20: break
+            
+            
 
 
 
                   
 
-
+def cosadd(cosa,cosb):
+    """
+    cos (a+b) = (cos a)*(cos b) - (sin a)*(sin b)
+    """
+    cosa2 = cosa*cosa
+    cosb2 = cosb*cosb
+    # compute (sin a)*(sin b) = sqrt((1-cosa**2)*(1-cosb**2))
+    s = math.sqrt(cosa - cosa2 - cosb2 + cosa2*cosb2)
+    return  cosa*cosb - s
 
 if __name__ == '__main__': main4()
