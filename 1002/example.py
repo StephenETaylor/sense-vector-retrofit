@@ -230,6 +230,7 @@ def stuff(i, tot, tot2):
 
     #print(i, stufftotals, '+/-', sigma(stufftotals, stufftotals2))
 
+PLOT = False
 def main2():
     """
     make a graph relating rank to angle.
@@ -246,7 +247,7 @@ def main2():
     """
     global reps, s0, s1, s2
 
-    reps = 1    #100
+    reps = 100
 
     # titles of these dicts based on the items in the wikipedia
     # article Standard_deviation#Rapid_calculation_methods
@@ -282,26 +283,29 @@ def main2():
         print(reps, max_rank, time.time()-start_time)
         print()
 
-        import matplotlib.pyplot as plt
+        # want to get just a table
+        if PLOT:
+            import matplotlib.pyplot as plt
 
-        NN = max_rank
-        x = [i for i in range(19)]
-        y = [math.log(totals[2**i],2) for i in x]
-        fig,ax = plt.subplots()
-        ax.plot(x,y)
-        plt.savefig('foo.png')
-        plt.show()
+            NN = max_rank
+            x = [i for i in range(19)]
+            y = [math.log(totals[2**i],2) for i in x]
+            fig,ax = plt.subplots()
+            ax.plot(x,y)
+            plt.savefig('foo.png')
+            plt.show()
 
-"""
-        i = 0
-        print(1, stuff(0, totals[i], totals2[i]))
-        i = 2
-        while i <= max_rank:
-            print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
-            i += i
+        else:
+
+            i = 0
+            print(1, stuff(0, totals[i], totals2[i]))
+            i = 2
+            while i <= max_rank:
+                print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
+                i += i
 
         max_rank += max_rank
-"""
+
 
 def main3():
     """
@@ -394,7 +398,7 @@ def main4():
         but much harder if we don't have any idea.
 
         4C) Note that in 4B, and throughout this module, we use 'rank' as a 
-        distance measure.   Based on statistics from *main3* we believe that 
+        distance measure.   Based on statistics from *main2* we believe that 
         acos(x.y), the angle between vectors x and y measured in radians,
         is related directly to rank by an equation similar to
           acos(x.y) = .8228(rank/e**2)**(0.44)
@@ -423,12 +427,12 @@ def main4():
     vectors = dict()
     for syn in wn.synsets(word):
         llist = syn.lemmas()
-        llist = [lemma for lemma in llist if lemma in model]
+        llist = [lemma._name for lemma in llist if lemma._name in model]
         cllist = [(len(wn.synsets(lemma)),lemma) for lemma in llist]
         cdlist = []
         trueList = None
         for i,(c,l) in enumerate(cllist):
-            for j,(d,m) in enumerate(it.seg(cllist,i+1)):
+            for j,(d,m) in enumerate(it.islice(cllist,i+1)):
                 ij = i+1+j
                 if c <= d:
                     c1, l1, d1, m1 = c , l , d , m
@@ -436,12 +440,12 @@ def main4():
                     c1, l1, d1, m1 = d, m, c, l
 
                 if c1 == 1:
-                    truelist = model.most_similar(l,cnt=NUMB)
+                    truelist = model.most_similar(l,topn=NUMB)
                     trueset = {n[0] for n in truelist}
                     truelemma = l
                     vectors[syn.name] = model[l]
 
-                cos = wn.cos_similarity(l,m)
+                cos = model.similarity(l,m) #was cos_similarity()
                 cdlist.append((cos,c1,d1,l1,m1))
 
         cdlist.sort()
@@ -461,20 +465,25 @@ def main4():
                         for neighbor in model.most_similar(l, topn=e_rank_l):
                             lset.add(neighbor[0])
                             l_max_cos = neighbor[1]
-                            
 
+                        missing = len(trueset - lset)
+                        if missing > 0:
+                                print(f'Missing {(missing)}' 
+                                f' elements of  for {(c, cos, l, ldiscount,NUMB)}'
+                                f' rank estimate {e_rank_l}')
 
                         for mdiscount in ('min','avg', 'worst'):
                             e_rank_m = estimate_rank(d, cos, m, mdiscount,NUMB) 
                             mset = set()
-                            for neighbor in model.most_similar(d, cos, m,
-                                                               topn = e_rank_m):
+                            for neighbor in model.most_similar(d, topn = e_rank_m):
                                 mset.add(neighbor[0])
-                            missed = truelemma - mset
+                            missed = trueset - mset
                             if len(missed)!= 0:
                                 errstrings.append(f'Missing {len(missed)}' 
                                 f' elements of  for {(d, cos, m, mdiscount,NUMB)}'
                                 f' rank estimate {e_rank_m}')
+                        for e in errstrings:
+                            print(e)
 
 
         else:
@@ -528,7 +537,7 @@ def estimate_rank(c, cos, l, disc, n):
         return c*n
     elif disc == 'avg':
         # estimate the rank needed to reach a word with cos-similarity cos
-        # using the rough statistics worked out with main3:
+        # using the rough statistics worked out with main2:
         # rank = (acos(cos)/.8228)**2.27
         rank = cosToRank(cos)
         return rank
@@ -540,7 +549,7 @@ def estimate_rank(c, cos, l, disc, n):
                                                                
 def cosToRank(cos):
     rank = (math.acos(cos)/.8228)**2.27
-    return rank
+    return math.ceil(rank)
                   
 
 def cosadd(cosa,cosb):
@@ -550,7 +559,33 @@ def cosadd(cosa,cosb):
     cosa2 = cosa*cosa
     cosb2 = cosb*cosb
     # compute (sin a)*(sin b) = sqrt((1-cosa**2)*(1-cosb**2))
-    s = math.sqrt(cosa - cosa2 - cosb2 + cosa2*cosb2)
+    s = math.sqrt(1 - cosa2 - cosb2 + cosa2*cosb2)
     return  cosa*cosb - s
 
-if __name__ == '__main__': main4()
+def main5():
+    """
+    Search for an example of a synset with a lemma having only one synset.
+
+    """
+    from nltk.corpus import wordnet as wn
+
+    goal_number=15
+
+    for w in wn.words():
+        for synset in wn.synsets(w):
+            for lemma in synset.lemmas():
+                if lemma._name in model and lemma._name != w:
+                    ls = wn.synsets(lemma._name)
+                    if len(ls) == 1:
+                        # we found one!
+                        print(f'lemma "{lemma._name}" has one synset, {ls[0]}. It '
+                              f' is one of the lemmas of synset {synset}, '
+                              f'a synset of word "{w}"')
+                        goal_number += -1
+                        if goal_number <= 0:
+                            exit()
+
+
+
+
+if __name__ == '__main__': main2()
