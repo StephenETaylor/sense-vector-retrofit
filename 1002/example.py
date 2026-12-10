@@ -336,6 +336,7 @@ def main3():
     print(f'sigmas\t {sigmas.max(): .6f} ({np.argmax(sigmas):3d}) {sigmas.mean(): .6f}, {sigmas.min(): .6f} ({np.argmin(sigmas):3d})')
 
     
+NUMB = 10 # number of near neighbors to gather.
 def main4():
     """
     a first attempt at cutting in.   accepts a word,  then attempts to work out
@@ -425,33 +426,59 @@ def main4():
         llist = [lemma for lemma in llist if lemma in model]
         cllist = [(len(wn.synsets(lemma)),lemma) for lemma in llist]
         cdlist = []
+        trueList = None
         for i,(c,l) in enumerate(cllist):
             for j,(d,m) in enumerate(it.seg(cllist,i+1)):
                 ij = i+1+j
                 if c <= d:
-                    c1 = c
-                    l1 = l
-                    d1 = d
-                    m1 = m
+                    c1, l1, d1, m1 = c , l , d , m
                 else:
-                    c1 = d
-                    l1 = m
-                    d1 = c
-                    m1 = l
+                    c1, l1, d1, m1 = d, m, c, l
+
+                if c1 == 1:
+                    truelist = model.most_similar(l,cnt=NUMB)
+                    trueset = {n[0] for n in truelist}
+                    truelemma = l
+                    vectors[syn.name] = model[l]
 
                 cos = wn.cos_similarity(l,m)
                 cdlist.append((cos,c1,d1,l1,m1))
+
         cdlist.sort()
         candidate_nearest = dict()
         
-        trueList = None
-        for (cos,c,d,l,m) in cdlist:
-            if c == 1:
-                truelist = model.most_similar(l,cnt=20)
-                trueset = {n[0] for n in truelist}
-                truelemma = l
-                vectors[syn.name] = model[l]
-                break
+        if truelist is not None:
+            # this code may not get exercised for awhile...
+            # I hope to use it to test assumptions.
+            # at the moment it does H_{len(llemma)} test insteat of len(llemma)
+            errstrings = []
+            for (cos,c,d,l,m) in cdlist:
+                    
+                if l != truelemma:
+                    for ldiscount in ('min','avg', 'worst'):
+                        e_rank_l = estimate_rank(c, cos, l, ldiscount,NUMB) 
+                        lset = set()
+                        for neighbor in model.most_similar(l, topn=e_rank_l):
+                            lset.add(neighbor[0])
+                            l_max_cos = neighbor[1]
+                            
+
+
+                        for mdiscount in ('min','avg', 'worst'):
+                            e_rank_m = estimate_rank(d, cos, m, mdiscount,NUMB) 
+                            mset = set()
+                            for neighbor in model.most_similar(d, cos, m,
+                                                               topn = e_rank_m):
+                                mset.add(neighbor[0])
+                            missed = truelemma - mset
+                            if len(missed)!= 0:
+                                errstrings.append(f'Missing {len(missed)}' 
+                                f' elements of  for {(d, cos, m, mdiscount,NUMB)}'
+                                f' rank estimate {e_rank_m}')
+
+
+        else:
+          for (cos,c,d,l,m) in cdlist:
 
             sl = set()
             sm = set()
@@ -490,6 +517,30 @@ def main4():
 
 
 
+def estimate_rank(c, cos, l, disc, n):
+    """
+    make an estimate of the rank which is adequate to retrieve the top n neighbors
+    assuming that the lemma l has c synsets, for indicated caution.
+    """
+    #scos = "%7.5"%cos
+
+    if disc == 'min':
+        return c*n
+    elif disc == 'avg':
+        # estimate the rank needed to reach a word with cos-similarity cos
+        # using the rough statistics worked out with main3:
+        # rank = (acos(cos)/.8228)**2.27
+        rank = cosToRank(cos)
+        return rank
+    elif disc == 'worst':
+        #consider that the wordset might be on the other side of the near lemma
+        twoc = cosadd(cos,cos)
+        rank = cosToRank(twoc)
+        return rank
+                                                               
+def cosToRank(cos):
+    rank = (math.acos(cos)/.8228)**2.27
+    return rank
                   
 
 def cosadd(cosa,cosb):
