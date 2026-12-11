@@ -168,8 +168,9 @@ def main1():
         start_time = time.time()
 
         base = 1000    # I think most stop wors are more frequent than this
-        totals = np.zeros(shape=max_rank, dtype=np.double)
-        totals2 = np.zeros(shape=max_rank, dtype=np.double)
+        tlength = math.floor(max_rank)
+        totals = np.zeros(shape=tlength, dtype=np.double)
+        totals2 = np.zeros(shape=tlength, dtype=np.double)
         vector_size = model.vectors.shape[0]
 
         for i in range(reps):
@@ -188,9 +189,9 @@ def main1():
         print(reps, max_rank, time.time()-start_time)
         print()
 
-        i = 0
-        print(1, stuff(0, totals[i], totals2[i]))
-        i = 2
+    #    i = 0
+    #    print(1, stuff(0, totals[i], totals2[i]))
+        i = 1
         while i <= max_rank:
             print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
             i += i
@@ -255,29 +256,49 @@ def main2():
     s1 = dict()
     s2 = dict()
     
-    max_rank = math.floor(2**18 + 1)
+    vector_size = model.vectors.shape[0]
+
+    # set up a normalized copy of model vectors
+    model.fill_norms()
+    narray = model.vectors / model.norms[:,np.newaxis]   #an array of normalized vectors for
+    neighbors = np.ndarray(shape= vector_size, dtype = np.float32)
+
+    mrl = math.floor(math.log(vector_size,2)) #largest power of two in output table
+    max_rank = math.floor(2**mrl + 1)
+    base = 1000    # I think most stop words are more frequent than this
+                     # (assuming that model vectors sorted by frequency)
+                     # ((weak assumption!) (word2vec sorts, gensim doesn't))
+    tlength = mrl+1
+    totals = np.zeros(shape=tlength, dtype=np.float64) #type is output of acos
+    totals2 = np.zeros(shape=tlength, dtype=np.float64)
+
 
     for i in range(1):      #(10):
         start_time = time.time()
 
-        base = 1000    # I think most stop wors are more frequent than this
-        totals = np.zeros(shape=max_rank, dtype=np.double)
-        totals2 = np.zeros(shape=max_rank, dtype=np.double)
-        vector_size = model.vectors.shape[0]
-
         for i in range(reps):
             ix = random.randint(base,vector_size) 
-            word = model.index_to_key[ix]
-            neighbors = model.similar_by_word(word,topn=max_rank)
-            for j, (_,cos) in enumerate(neighbors):
+            wordix = model.index_to_key[ix]
+            norm_vec = narray[ix]
+            neighbors = narray @ norm_vec  # get cosines for all words
+            neighbors.sort()   #sort cosines, so neighbors is arranged by rank
+
+            #neighbors = model.similar_by_word(word,topn=max_rank)
+            #for j, (_,cos) in enumerate(neighbors):
+            j = 1
+            k = 1
+            while j <= tlength:
+                cos = neighbors[-k-1]  # because largest cosines later in array 
                 #dfc = distFromCosN(cos)
                 dfc = math.acos(cos)  #instead of the chord length, the angle.
-                totals[j] += dfc
-                totals2[j] += dfc * dfc
+                totals[j-1] += dfc
+                totals2[j-1] += dfc * dfc
+                j += 1
+                k += k
 
         
-        #totals = totals/reps
-        #totals2 = totals2/reps
+        totals = totals/reps 
+        totals2 = totals2/reps
 
         print()
         print(reps, max_rank, time.time()-start_time)
@@ -289,7 +310,7 @@ def main2():
 
             NN = max_rank
             x = [i for i in range(19)]
-            y = [math.log(totals[2**i],2) for i in x]
+            y = [math.log(totals[i],2) for i in x]
             fig,ax = plt.subplots()
             ax.plot(x,y)
             plt.savefig('foo.png')
@@ -297,14 +318,17 @@ def main2():
 
         else:
 
-            i = 0
-            print(1, stuff(0, totals[i], totals2[i]))
-            i = 2
-            while i <= max_rank:
-                print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
-                i += i
+            i = 1
+            while i <= mrl:
+                #print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
+                print(i, totals[i-1], '+/-', sigma(totals[i-1], totals2[i-1]))
+                i += 1
 
-        max_rank += max_rank
+            print('last', math.log(vector_size-1,2), neighbors[0])
+
+
+
+        #max_rank += max_rank
 
 
 def main3():
