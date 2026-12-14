@@ -318,13 +318,19 @@ def main2():
 
         else:
 
+            fh = open('tab.txt','w')
             i = 1
             while i <= mrl:
                 #print(i, stuff(i-1, totals[i-1],  totals2[i-1]))
                 print(i, totals[i-1], '+/-', sigma(totals[i-1], totals2[i-1]))
+                print(i, totals[i-1], '+/-', sigma(totals[i-1], totals2[i-1]),
+                      file = fh)
                 i += 1
 
-            print('last', math.log(vector_size-1,2), neighbors[0])
+            print('last', math.log(vector_size-1,2), math.acos(neighbors[0]))
+            print('last', math.log(vector_size-1,2), math.acos(neighbors[0]),
+                  file = fh)
+            fh.close()
 
 
 
