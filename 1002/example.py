@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 This is a piece of example code, which is more-or-less hardwired.
 """
@@ -7,6 +8,7 @@ import math
 from nltk.corpus import wordnet as wn
 import numpy as np
 import random
+import sys
 import time
 
 startWord = 'table'
@@ -489,6 +491,14 @@ def main4():
             for (cos,c,d,l,m) in cdlist:
                     
                 if l != truelemma:
+                    trueangles = {}
+                    for t in truelist:
+                        trueangles.add(math.acos(cos_similarity(l,t)))
+                    mxtrue = max(trueangles)
+                    mxrank = angleToRank(mxtrue)
+                    print(mxrank, (cos,c,d,l,m), cosToRank(cos))
+                    continue  #skip following code for now...
+
                     for ldiscount in ('min','avg', 'worst'):
                         e_rank_l = estimate_rank(c, cos, l, ldiscount,NUMB) 
                         lset = set()
@@ -578,9 +588,21 @@ def estimate_rank(c, cos, l, disc, n):
         return rank
                                                                
 def cosToRank(cos):
-    rank = (math.acos(cos)/.8228)**2.27
+    #rank = (math.acos(cos)/.8228)**2.27
+    rank = angleToRank(math.acos(cos))
     return math.ceil(rank)
                   
+#this pair of functions built from fit.py output 15 Dec 2026
+def rankToAngle(rank):
+    logrank = math.log(rank,2)
+    logangle = 0.043269*(logrank -2) + 0.111216
+    angle = 2**logangle
+
+#inverse of rankToAngle()
+def angleToRank(angle):
+    logangle = math.log(angle,2)
+    logrank = 2+(logangle+0.111216)/0.043269
+    rank = 2**logrank
 
 def cosadd(cosa,cosb):
     """
@@ -598,24 +620,47 @@ def main5():
 
     """
     from nltk.corpus import wordnet as wn
+    output_file = 'monosemous_lemmas.txt'
 
-    goal_number=15
+    word_count = synset_count = monosem_count = 0
 
+
+    print_number=15
+
+    fh = open(output_file,'w')
     for w in wn.words():
+        word_count += 1
         for synset in wn.synsets(w):
+            synset_count += 1
             for lemma in synset.lemmas():
                 if lemma._name in model and lemma._name != w:
                     ls = wn.synsets(lemma._name)
                     if len(ls) == 1:
                         # we found one!
-                        print(f'lemma "{lemma._name}" has one synset, {ls[0]}. It '
+                        monosem_count += 1
+                        if print_number > 0:
+                            print(f'lemma "{lemma._name}" has one synset, {ls[0]}. It '
                               f' is one of the lemmas of synset {synset}, '
                               f'a synset of word "{w}"')
-                        goal_number += -1
-                        if goal_number <= 0:
-                            exit()
+                        print(lemma._name, file=fh)
+                        print_number += -1
+    print()
+    print(f' words: {word_count} synsets: {synset_count} monosems: {monosem_count}')
 
 
 
 
-if __name__ == '__main__': main2()
+if __name__ == '__main__':
+    default = main4
+    if len(sys.argv) < 1:
+        default()
+
+    else:
+    # use argument to choose function
+        arg = sys.argv[1]
+        try:
+            a = int(arg)
+            ([main0, main1, main2, main3, main4, main5, main6, main7][a])()
+             
+        except Error oops:
+            default()
