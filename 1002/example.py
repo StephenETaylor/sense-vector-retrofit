@@ -494,9 +494,9 @@ def main4():
             for (cos,c,d,l,m) in cdlist:
                     
                 if l != truelemma:
-                    trueangles = {}
+                    trueangles = set()
                     for t in truelist:
-                        trueangles.add(math.acos(cos_similarity(l,t)))
+                        trueangles.add(math.acos(model.cos_similarity(l,t)))
                     mxtrue = max(trueangles)
                     mxrank = angleToRank(mxtrue)
                     print(mxrank, (cos,c,d,l,m), cosToRank(cos))
