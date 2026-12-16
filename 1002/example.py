@@ -465,20 +465,23 @@ def main4():
         llist = [lemma._name for lemma in llist if lemma._name in model]
         cllist = [(len(wn.synsets(lemma)),lemma) for lemma in llist]
         cdlist = []
-        trueList = None
+        truelist = None
         for i,(c,l) in enumerate(cllist):
-            for j,(d,m) in enumerate(it.islice(cllist,i+1)):
+            for j,(d,m) in enumerate(it.islice(cllist,i+1,10000)): 
+                if l == m:
+                    print('oops')
+                    pass
                 ij = i+1+j
                 if c <= d:
                     c1, l1, d1, m1 = c , l , d , m
                 else:
                     c1, l1, d1, m1 = d, m, c, l
 
-                if c1 == 1:
-                    truelist = model.most_similar(l,topn=NUMB)
+                if truelist is None and c1 == 1:
+                    truelist = model.most_similar(l1,topn=NUMB)
                     trueset = {n[0] for n in truelist}
-                    truelemma = l
-                    vectors[syn.name] = model[l]
+                    truelemma = l1
+                    vectors[syn.name] = model[l1]
 
                 cos = model.similarity(l,m) #was cos_similarity()
                 cdlist.append((cos,c1,d1,l1,m1))
@@ -493,43 +496,47 @@ def main4():
             errstrings = []
             for (cos,c,d,l,m) in cdlist:
                     
-                if l != truelemma:
-                    trueangles = set()
-                    for t in truelist:
-                        trueangles.add(math.acos(model.cos_similarity(l,t)))
-                    mxtrue = max(trueangles)
-                    mxrank = angleToRank(mxtrue)
-                    print(mxrank, (cos,c,d,l,m), cosToRank(cos))
-                    continue  #skip following code for now...
+                precision = 10000
+                for ml in (l,m):
+                    if ml != truelemma:
+                        trueangles = dict()
+                        for t in truelist:
+                            trueangles[(precision *
+                                (math.acos(model.similarity(ml,t[0]))))] = t[0]
+                        mxtrue = max(trueangles.keys())
+                        mxrank = angleToRank(mxtrue/precision)
+                        mntrue = min(trueangles.keys())
+                        print(mxrank, (cos,c,d,l,m), ml, cosToRank(cos), trueangles[mxtrue],mntrue/precision)
+                        continue  #skip following code for now...
 
-                    for ldiscount in ('min','avg', 'worst'):
-                        e_rank_l = estimate_rank(c, cos, l, ldiscount,NUMB) 
-                        lset = set()
-                        for neighbor in model.most_similar(l, topn=e_rank_l):
-                            lset.add(neighbor[0])
-                            l_max_cos = neighbor[1]
+                for ldiscount in ('min','avg', 'worst'):
+                    e_rank_l = estimate_rank(c, cos, l, ldiscount,NUMB) 
+                    lset = set()
+                    for neighbor in model.most_similar(l, topn=e_rank_l):
+                        lset.add(neighbor[0])
+                        l_max_cos = neighbor[1]
 
-                        missing = len(trueset - lset)
-                        if missing > 0:
-                                print(f'Missing {(missing)}' 
-                                f' elements of  for {(c, cos, l, ldiscount,NUMB)}'
-                                f' rank estimate {e_rank_l}')
+                    missing = len(trueset - lset)
+                    if missing > 0:
+                            print(f'Missing {(missing)}' 
+                            f' elements of  for {(c, cos, l, ldiscount,NUMB)}'
+                            f' rank estimate {e_rank_l}')
 
-                        for mdiscount in ('min','avg', 'worst'):
-                            e_rank_m = estimate_rank(d, cos, m, mdiscount,NUMB) 
-                            mset = set()
-                            for neighbor in model.most_similar(d, topn = e_rank_m):
-                                mset.add(neighbor[0])
-                            missed = trueset - mset
-                            if len(missed)!= 0:
-                                errstrings.append(f'Missing {len(missed)}' 
-                                f' elements of  for {(d, cos, m, mdiscount,NUMB)}'
-                                f' rank estimate {e_rank_m}')
-                        for e in errstrings:
-                            print(e)
+                    for mdiscount in ('min','avg', 'worst'):
+                        e_rank_m = estimate_rank(d, cos, m, mdiscount,NUMB) 
+                        mset = set()
+                        for neighbor in model.most_similar(d, topn = e_rank_m):
+                            mset.add(neighbor[0])
+                        missed = trueset - mset
+                        if len(missed)!= 0:
+                            errstrings.append(f'Missing {len(missed)}' 
+                            f' elements of  for {(d, cos, m, mdiscount,NUMB)}'
+                            f' rank estimate {e_rank_m}')
+                    for e in errstrings:
+                        print(e)
 
 
-        else:
+        else:  # else if truelist is None:
           for (cos,c,d,l,m) in cdlist:
 
             sl = set()
@@ -597,15 +604,22 @@ def cosToRank(cos):
                   
 #this pair of functions built from fit.py output 15 Dec 2026
 def rankToAngle(rank):
+    if rank == 0:
+        return 0  # zero rank implies a zero angle
     logrank = math.log(rank,2)
     logangle = 0.043269*(logrank -2) + 0.111216
     angle = 2**logangle
+    return angle
 
 #inverse of rankToAngle()
 def angleToRank(angle):
+    if angle == 0:
+        return 0 # zero angle implies zero rank
+
     logangle = math.log(angle,2)
     logrank = 2+(logangle+0.111216)/0.043269
     rank = 2**logrank
+    return rank
 
 def cosadd(cosa,cosb):
     """
@@ -660,10 +674,15 @@ if __name__ == '__main__':
 
     else:
     # use argument to choose function
+        functions = [main0, main1, main2, main3, main4, main5] #, main6, main7]
         arg = sys.argv[1]
         try:
             a = int(arg)
-            ([main0, main1, main2, main3, main4, main5, main6, main7][a])()
+            function = (functions[a])
              
         except Exception as oops:
             default()
+            exit()
+
+        function()
+            
