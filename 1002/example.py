@@ -12,7 +12,10 @@ import sys
 import time
 
 startWord = 'table'
-embedding = '~/spring26/additive/English12/model.bin'
+if len(sys.argv) > 2:
+    embedding = sys.argv[2]
+else:
+    embedding = '~/spring26/additive/English12/model.bin'
 
 model = None  # but global...
 model = gm.KeyedVectors.load_word2vec_format(embedding, binary = True)
@@ -662,5 +665,5 @@ if __name__ == '__main__':
             a = int(arg)
             ([main0, main1, main2, main3, main4, main5, main6, main7][a])()
              
-        except Error oops:
+        except Exception as oops:
             default()
