@@ -376,7 +376,7 @@ def main3():
 
     
 NUMB = 10 # number of near neighbors to gather.
-def main4():
+def main4(word=None):
     """
     a first attempt at cutting in.   accepts a word,  then attempts to work out
     'discounts' and weighted centroid for each synset.
@@ -451,9 +451,15 @@ def main4():
     """
 
     # get a word
-    word = input('gimme a word or a newline: ')
-    if word == '\n': 
-        word = start_word  # was 'table' last I looked.
+    if word is not None:
+        # must be the monosemous_lemma code.  so return after the
+        #   first set of measures
+        TERSE = True
+    else:
+        TERSE = False
+        word = input('gimme a word or a newline: ')
+        if word == '\n': 
+            word = start_word  # was 'table' last I looked.
 
     model.fill_norms()
     narray = model.vectors / model.norms[:,np.newaxis]   #an array of normalized vectors for
@@ -501,13 +507,14 @@ def main4():
                     if ml != truelemma:
                         trueangles = dict()
                         for t in truelist:
-                            trueangles[(precision *
-                                (math.acos(model.similarity(ml,t[0]))))] = t[0]
+                            trueangles[int(precision *
+                                (math.acos(similarity(ml,t[0]))))] = t[0]
                         mxtrue = max(trueangles.keys())
                         mxrank = angleToRank(mxtrue/precision)
                         mntrue = min(trueangles.keys())
-                        print(mxrank, (cos,c,d,l,m), ml, cosToRank(cos), trueangles[mxtrue],mntrue/precision)
-                        continue  #skip following code for now...
+                        print(mxrank, (cos,c,d,l,m), ml, cosToRank(cos), trueangles[mxtrue],angleToRank(mntrue/precision))
+                if TERSE:
+                    continue  #skip following code for now...
 
                 for ldiscount in ('min','avg', 'worst'):
                     e_rank_l = estimate_rank(c, cos, l, ldiscount,NUMB) 
@@ -561,7 +568,7 @@ def main4():
 
         #after the loop
         if truelist is not None: 
-            print (f'Found vector for synset {syn.name} using {truelemma}')
+            print (f'Found vector for synset {syn.name()} using {truelemma}')
             continue  # we've found the vector for this synset 
 
         # check out the candidate_nearest lists for highest votes
@@ -573,7 +580,14 @@ def main4():
             if i>20: break
             
             
-
+def similarity(ml,t):
+    # check for accuracy problems caused by float32 vs float64
+    val = model.similarity(ml,t)
+    if val > 1.0:
+        return 1.0
+    if val < -1.0:
+        return -1.0
+    else: return val
 
 
 def estimate_rank(c, cos, l, disc, n):
@@ -618,7 +632,7 @@ def angleToRank(angle):
 
     logangle = math.log(angle,2)
     logrank = 2+(logangle+0.111216)/0.043269
-    rank = 2**logrank
+    rank = int(2**logrank)
     return rank
 
 def cosadd(cosa,cosb):
@@ -665,6 +679,14 @@ def main5():
     print(f' words: {word_count} synsets: {synset_count} monosems: {monosem_count}')
 
 
+def main6():
+    """
+    This is intended to call main4 with a parameter lemma taken from
+    the monosemous_lemmas file.
+    """
+    for i,lin in zip(range(200),open('monosemous_lemmas.txt')):
+        word = lin.strip()
+        main4(word)   #main4 does a bunch of printing.
 
 
 if __name__ == '__main__':
@@ -674,7 +696,7 @@ if __name__ == '__main__':
 
     else:
     # use argument to choose function
-        functions = [main0, main1, main2, main3, main4, main5] #, main6, main7]
+        functions = [main0, main1, main2, main3, main4, main5, main6] #, main7, main8]
         arg = sys.argv[1]
         try:
             a = int(arg)
